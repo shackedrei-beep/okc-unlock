@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OKC Unlock — unlock OkCupid's hidden UI, for free</title>
+<style>
+  :root { --bg:#0d0d12; --card:#16161d; --line:#2a2a36; --text:#e8e8ee; --mut:#9a9aad; --acc:#a78bfa; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui,-apple-system,sans-serif; }
+  .wrap { max-width:760px; margin:0 auto; padding:48px 20px 80px; }
+  h1 { font-size:34px; line-height:1.2; margin:0 0 8px; }
+  .sub { color:var(--mut); margin:0 0 32px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px 22px; margin:16px 0; }
+  h2 { font-size:18px; margin:0 0 10px; }
+  code, pre { font-family:ui-monospace,Menlo,monospace; font-size:13px; }
+  pre { background:#0a0a0f; border:1px solid var(--line); border-radius:10px; padding:12px; overflow:auto; }
+  a { color:var(--acc); }
+  .btn { display:inline-block; background:var(--acc); color:#14092e; font-weight:700; text-decoration:none;
+         padding:10px 18px; border-radius:10px; border:none; cursor:pointer; font-size:15px; }
+  .btn.ghost { background:transparent; color:var(--acc); border:1px solid var(--acc); }
+  ol li, ul li { margin:6px 0; }
+  .mut { color:var(--mut); font-size:14px; }
+  .tag { display:inline-block; background:#241f3a; color:var(--acc); border-radius:999px; padding:2px 10px; font-size:12px; margin-right:6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>OKC Unlock</h1>
+  <p class="sub">A userscript that runs inside okcupid.com and stops the UI from hiding things you can already see. No Premium required.</p>
+
+  <div class="card">
+    <h2>What it does</h2>
+    <ul>
+      <li><strong>Who liked you</strong> — captures the API responses OkCupid's own app fetches and shows the profiles the Interest tab would hide behind a paywall.</li>
+      <li><strong>All your intros at once</strong> — dumps every captured intro/message response instead of the one-at-a-time UI.</li>
+      <li><strong>Like-timer bypass</strong> — learns the exact endpoint your Like button calls, then replays it or auto-retries every 60s while the "come back in 10 hours" timer runs.</li>
+      <li><strong>Unblur</strong> — strips blur from teaser photos in the DOM.</li>
+    </ul>
+    <p class="mut">It cannot unlock server-side things: real Boosts, SuperLikes, Incognito, read receipts. Those change the server's behavior, not just your screen.</p>
+  </div>
+
+  <div class="card">
+    <h2>Install (2 minutes)</h2>
+    <ol>
+      <li>Install a userscript manager:
+        <ul>
+          <li>Desktop Chrome/Firefox/Edge: <a href="https://www.tampermonkey.net/">Tampermonkey</a> or Violentmonkey</li>
+          <li>Android: <a href="https://violentmonkey.github.io/">Violentmonkey</a> + Lemurbrowser, or Kiwi Browser (built-in)</li>
+          <li>iOS: <a href="https://www.userscripts.org/">Userscripts</a> (Safari extension)</li>
+        </ul>
+      </li>
+      <li><a class="btn" href="okc-unlock.user.js">Open the script</a> — your manager should offer to install it. Or copy the contents into a new script manually.</li>
+      <li>Log in to okcupid.com. A purple <strong>OKC Unlock</strong> button appears bottom-right.</li>
+    </ol>
+    <p class="mut">Tip: browse Discover and open your Intros once before checking the panel, so it has data captured.</p>
+  </div>
+
+  <div class="card">
+    <h2>Why a userscript and not a hosted site?</h2>
+    <p>OkCupid blocks cross-origin calls (CORS) and rejects requests from datacenter IPs with Cloudflare. A hosted page can't talk to OkCupid for you. A userscript runs <em>on okcupid.com itself</em> — same origin, your real session cookies, indistinguishable from the site's own traffic.</p>
+  </div>
+
+  <div class="card">
+    <h2>Console probe (no install needed)</h2>
+    <p class="mut">Want to see what OkCupid's current API looks like? Paste this into DevTools console on a logged-in okcupid.com, browse around, and it prints every API call:</p>
+    <pre id="probe">const _f = window.fetch;
+window.fetch = async (...a) =&gt; {
+  const r = await _f(...a);
+  const u = typeof a[0] === 'string' ? a[0] : a[0].url;
+  if (u &amp;&amp; !/\.(js|css|png|jpg|webp|svg|woff)/.test(u)) console.log(r.status, (a[1]&amp;&amp;a[1].method) || 'GET', u);
+  return r;
+};
+console.log('probe active');</pre>
+    <button class="btn ghost" id="copy">Copy probe</button>
+  </div>
+
+  <div class="card">
+    <h2>Honest limits</h2>
+    <ul class="mut">
+      <li>OkCupid rate-limits (~1–3k profiles/day) — use auto-retry at human pace, not in a tight loop.</li>
+      <li>This bends their ToS lightly (UI unlock + request replay). Worst case: a captcha or a throttle, not a ban.</li>
+      <li>If OkCupid changes their app, the "who liked you" scan may need updating — the probe above helps collect the new endpoints.</li>
+    </ul>
+  </div>
+
+  <p class="mut">Built with <a href="https://cloudroom.dev">Cloudroom</a>. Source: <a href="okc-unlock.user.js">okc-unlock.user.js</a></p>
+</div>
+<script>
+document.getElementById('copy').addEventListener('click', () => {
+  navigator.clipboard.writeText(document.getElementById('probe').textContent);
+  document.getElementById('copy').textContent = 'Copied!';
+});
+</script>
+</body>
+</html>
