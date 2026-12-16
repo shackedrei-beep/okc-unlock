@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         OKC Unlock
 // @namespace    cloudroom.okc-unlock
-// @version      0.1.0
-// @description  Sees who liked you, unblurs teaser cards, reads all intros, and auto-retries like-timer blocks. Runs inside okcupid.com with your own session.
+// @version      0.2.0
+// @description  Sees who liked you, puts likers at the front of Discover, unblurs teasers, reads all intros, and auto-retries like-timer blocks. Runs inside okcupid.com with your own session.
 // @author       cloudroom
 // @match        https://www.okcupid.com/*
 // @match        https://okcupid.com/*
@@ -20,7 +20,10 @@
    * ============================== */
   const captured = [];          // {url, method, status, json, bodyText, ts}
   const postLog = [];           // {url, method, body, headers} for replay
+  const likedMe = new Set();    // usernames/userids known to have liked me
+  let priorityMode = true;      // reorder Discover responses: likers first
   const MAX_ENTRIES = 200;
+  const MAX_LIKERS = 5000;
 
   function record(url, method, status, json, bodyText) {
     captured.push({ url, method, status, json, bodyText, ts: Date.now() });
@@ -28,6 +31,9 @@
   }
 
   // --- fetch ---
+  const FEED_URL_RE = /discover|stack|spotlight|feed|queue|match|swipe|home/i;
+  const LIKERS_URL_RE = /like|interest|responded/i;
+
   const origFetch = window.fetch;
   window.fetch = async function (input, init) {
     const url = typeof input === 'string' ? input : (input && input.url) || '';
@@ -36,12 +42,20 @@
     if (body && typeof body === 'string') postLog.push({ url, method, body, ts: Date.now() });
     const res = await origFetch.apply(this, arguments);
     try {
-      const clone = res.clone();
-      clone.text().then((t) => {
-        let json = null;
-        try { json = JSON.parse(t); } catch (_) {}
-        record(url, method, res.status, json, json ? null : t);
-      }).catch(() => {});
+      const text = await res.clone().text();
+      let json = null;
+      try { json = JSON.parse(text); } catch (_) {}
+      record(url, method, res.status, json, json ? null : text);
+      harvestLikers(json, url);
+      if (priorityMode && json && FEED_URL_RE.test(url)) {
+        const state = { changed: false };
+        const out = reorderLikers(json, 0, state);
+        if (state.changed) {
+          return new Response(JSON.stringify(out), {
+            status: res.status, statusText: res.statusText, headers: res.headers,
+          });
+        }
+      }
     } catch (_) {}
     return res;
   };
@@ -96,6 +110,61 @@
       }
     }
     return hits;
+  }
+
+  /* ---- likers tracking + reordering ---- */
+
+  function profileKey(p) {
+    if (!p || typeof p !== 'object') return null;
+    const u = p.username || (p.user && p.user.username) || null;
+    const id = p.userid || p.user_id || (p.user && p.user.userid) || null;
+    return u ? String(u) : (id ? String(id) : null);
+  }
+
+  function harvestLikers(json, url) {
+    if (!json || !LIKERS_URL_RE.test(url || '')) return;
+    const arrays = [];
+    findProfileArrays(json, arrays, 0);
+    for (const a of arrays) {
+      for (const p of a.items) {
+        const k = profileKey(p);
+        if (k && likedMe.size < MAX_LIKERS) likedMe.add(k);
+      }
+    }
+  }
+
+  function isLiker(p) {
+    const k = profileKey(p);
+    if (k && likedMe.has(k)) return true;
+    try {
+      const s = JSON.stringify(p);
+      if (/("(they_?like|liked_?you|liked_?me|has_?liked)"\s*:\s*(true|1|\[?1\]?))/i.test(s)) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function isProfileObject(x) {
+    return x && typeof x === 'object' && !Array.isArray(x) &&
+      (x.username || x.display_name || x.name || x.first_name || (x.user && typeof x.user === 'object'));
+  }
+
+  function reorderLikers(node, depth, state) {
+    if (!node || depth > 8) return node;
+    if (Array.isArray(node)) {
+      const out = node.map((x) => reorderLikers(x, depth + 1, state));
+      if (out.length >= 2 && out.some(isProfileObject)) {
+        const front = [], back = [];
+        for (const x of out) (isLiker(x) ? front : back).push(x);
+        if (front.length) { state.changed = true; return front.concat(back); }
+      }
+      return out;
+    }
+    if (typeof node === 'object') {
+      const out = {};
+      for (const k of Object.keys(node)) out[k] = reorderLikers(node[k], depth + 1, state);
+      return out;
+    }
+    return node;
   }
 
   function nameOf(p) {
@@ -221,6 +290,14 @@
 
     function render() {
       panel.innerHTML = '';
+
+      // --- Priority mode ---
+      const h0 = document.createElement('h3');
+      h0.textContent = 'Priority mode';
+      panel.appendChild(h0);
+      const pm = el(`<div class="sec"><label><input type="checkbox" id="okcu-pm" ${priorityMode ? 'checked' : ''}> Put profiles that liked me at the front of Discover</label><div class="muted">known likers: ${likedMe.size} — open the Interest tab once to teach the script who liked you</div></div>`);
+      pm.querySelector('#okcu-pm').addEventListener('change', (e) => { priorityMode = e.target.checked; });
+      panel.appendChild(pm);
 
       // --- Who liked you ---
       const h1 = document.createElement('h3');
