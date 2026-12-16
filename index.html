@@ -50,10 +50,22 @@
           <li>iOS: <a href="https://www.userscripts.org/">Userscripts</a> (Safari extension)</li>
         </ul>
       </li>
-      <li><a class="btn" href="okc-unlock.user.js">Open the script</a> — your manager should offer to install it. Or copy the contents into a new script manually.</li>
+      <li><a class="btn" href="https://raw.githubusercontent.com/shackedrei-beep/okc-unlock/main/okc-unlock.user.js" id="rawlink">Install via raw link</a> <a class="btn ghost" href="okc-unlock.user.js">Open script file</a></li>
+      <li>No install prompt? <button class="btn ghost" id="copy-script">Copy the full script</button> then in Tampermonkey: Dashboard → <b>+</b> (add script) → paste → Ctrl+S / Cmd+S.</li>
       <li>Log in to okcupid.com. A purple <strong>OKC Unlock</strong> button appears bottom-right.</li>
     </ol>
     <p class="mut">Tip: browse Discover and open your Intros once before checking the panel, so it has data captured.</p>
+  </div>
+
+  <div class="card">
+    <h2>Tampermonkey isn't showing the install prompt?</h2>
+    <ul>
+      <li>Click the Tampermonkey icon → make sure the extension is <b>enabled</b> (toggle on).</li>
+      <li>Use the <b>raw link</b> above — Tampermonkey intercepts raw.githubusercontent.com more reliably than other hosts.</li>
+      <li>Still nothing? Use <b>Copy the full script</b> and paste it into a new script manually — this always works.</li>
+      <li>Chrome: check the script's details → website access is set to okcupid.com or "on all sites", and the toggle next to the script is on.</li>
+      <li>On iPhone/iPad Tampermonkey doesn't exist — use the <a href="https://apps.apple.com/app/userscripts/id1463299509">Userscripts</a> app with Safari instead.</li>
+    </ul>
   </div>
 
   <div class="card">
@@ -90,6 +102,11 @@ console.log('probe active');</pre>
 document.getElementById('copy').addEventListener('click', () => {
   navigator.clipboard.writeText(document.getElementById('probe').textContent);
   document.getElementById('copy').textContent = 'Copied!';
+});
+document.getElementById('copy-script').addEventListener('click', async () => {
+  const t = await fetch('okc-unlock.user.js').then(r => r.text());
+  await navigator.clipboard.writeText(t);
+  document.getElementById('copy-script').textContent = 'Copied! Paste into Tampermonkey → + → Ctrl+S';
 });
 </script>
 </body>
